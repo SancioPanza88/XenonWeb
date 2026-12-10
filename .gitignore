@@ -1,0 +1,8 @@
+/build/
+/out/
+/dl/
+*.o
+*.a
+*.so
+*.elf
+!tests/**/*.c
