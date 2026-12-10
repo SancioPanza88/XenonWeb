@@ -1,11 +1,24 @@
 # XenonWeb
 
+[![build](https://github.com/SancioPanza88/XenonWeb/actions/workflows/build.yml/badge.svg)](https://github.com/SancioPanza88/XenonWeb/actions/workflows/build.yml)
+
 **Il browser moderno per Xbox 360.** Porting 1:1 di [OrbisWeb](https://github.com/iHaiDeeZ/OrbisWeb)
 (WPE WebKit 2.54.2, lo stesso motore della famiglia di Safari) dalla PS4 alla Xbox 360.
 
 > **Stato: in sviluppo, non ancora utilizzabile.** Non c'è ancora una versione da scaricare. La prima
 > uscirà nella pagina *Releases* quando la build completa funzionerà. Le funzioni e i limiti attuali
 > sono descritti qui sotto, senza promesse.
+
+## A che punto è
+
+| Parte | Stato |
+|---|---|
+| Strato di compatibilità PS4 → Xbox 360 (`port/compat`) | Scritto. La shell di OrbisWeb (schermo, tastiera a schermo) gira su PowerPC emulato con i colori giusti |
+| Sistema minimo, kernel Free60 e init da chiavetta (`system/`) | Scritto, in prova sulla build automatica |
+| WebKit 2.54.2 con tutte le 55 patch di OrbisWeb (`scripts/webkit-prepare.py`) | Le patch si applicano; la compilazione per PowerPC big-endian è in prova |
+| Programmi di OrbisWeb per la 360 (`port/CMakeLists.txt`) | Scritto, si compila quando WebKit è pronto |
+| Zip per la chiavetta | Prodotto dalla build quando tutti i passi riescono |
+| Prova sulle console vere (RGH e BadUpdate) | Da fare |
 
 ## Cos'è
 
