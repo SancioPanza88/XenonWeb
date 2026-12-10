@@ -120,13 +120,13 @@ jobs:
           source scripts/env.sh
           tar -xzf out/webkit-stage.tar.gz -C "$XW_SDK/$XW_TARGET/sysroot"
       - name: XenonWeb's programs
-        run: XENONWEB_VERSION="${GITHUB_REF_NAME#v}" scripts/build-app.sh
+        run: XENONWEB_VERSION="${XW_TAG#v}" scripts/build-app.sh
         env:
-          GITHUB_REF_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
+          XW_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
       - name: The zip for the USB stick
-        run: XENONWEB_VERSION="${GITHUB_REF_NAME#v}" scripts/make-image.sh
+        run: XENONWEB_VERSION="${XW_TAG#v}" scripts/make-image.sh
         env:
-          GITHUB_REF_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
+          XW_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
       - uses: actions/upload-artifact@v4
         with:
           name: XenonWeb

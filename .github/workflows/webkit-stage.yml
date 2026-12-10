@@ -50,7 +50,7 @@ jobs:
             build/webkit-done
             dl/wpewebkit-*.tar.xz
           key: webkit-tree-${{ github.run_id }}-${{ inputs.stage }}
-          restore-keys: webkit-tree-${{ github.run_id }}-${{ inputs.stage - 1 }}
+          restore-keys: webkit-tree-${{ github.run_id }}-
       - name: Compiled objects of earlier runs (ccache)
         uses: actions/cache/restore@v4
         with:
