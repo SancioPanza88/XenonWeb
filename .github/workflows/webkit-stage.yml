@@ -1,0 +1,91 @@
+# XenonWeb: one stage of WPE WebKit's build (build.yml calls it three times in a row). It takes the build
+# folder where the previous stage left it, builds for up to 5 hours, and keeps the folder for the next
+# stage; the stage that finishes installs WebKit and hands it on as an artifact.
+name: webkit-stage
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        type: number
+        required: true
+    outputs:
+      done:
+        value: ${{ jobs.build.outputs.done }}
+
+env:
+  XW_BUILD: ${{ github.workspace }}/build
+  XW_OUT: ${{ github.workspace }}/out
+  XW_DL: ${{ github.workspace }}/dl
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Room on the disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - name: Host tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gperf ruby unifdef ninja-build cmake ccache python3 perl
+      - uses: actions/download-artifact@v4
+        with:
+          name: system
+          path: out
+      - name: The SDK
+        run: scripts/unpack-sdk.sh
+      - name: The build so far (the previous stage's)
+        if: inputs.stage > 1
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/WebKit
+            build/webkit
+            build/webkit-done
+            dl/wpewebkit-*.tar.xz
+          key: webkit-tree-${{ github.run_id }}-${{ inputs.stage }}
+          restore-keys: webkit-tree-${{ github.run_id }}-${{ inputs.stage - 1 }}
+      - name: Compiled objects of earlier runs (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-webkit-${{ github.sha }}
+          restore-keys: ccache-webkit-
+      - name: WebKit (as much as fits in this stage)
+        id: build
+        run: |
+          ccache --max-size=4G
+          if [ -f build/webkit-done ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"; echo "finished in an earlier stage"; exit 0
+          fi
+          XW_TIME_BUDGET=290 scripts/build-webkit.sh
+          if [ -f build/webkit-done ]; then echo "done=true" >> "$GITHUB_OUTPUT"; else echo "done=false" >> "$GITHUB_OUTPUT"; fi
+          ccache --show-stats | head -20
+      - name: Keep the build for the next stage
+        if: always() && steps.build.outputs.done != 'true' && inputs.stage < 3
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/WebKit
+            build/webkit
+            build/webkit-done
+            dl/wpewebkit-*.tar.xz
+          key: webkit-tree-${{ github.run_id }}-${{ inputs.stage }}
+      - name: Keep the compiled objects for later runs
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-webkit-${{ github.sha }}-${{ inputs.stage }}
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'true' && hashFiles('out/webkit-stage.tar.gz') != ''
+        with:
+          name: webkit-stage-${{ inputs.stage }}
+          path: out/webkit-stage.tar.gz
+          retention-days: 7

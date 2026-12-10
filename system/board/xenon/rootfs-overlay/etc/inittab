@@ -1,0 +1,14 @@
+# XenonWeb: BusyBox init. The root is the stick's system.img (squashfs, read-only); /tmp, /run, /var are RAM.
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm
+::sysinit:/bin/mount -a
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/etc/init.d/rcS
+# XenonWeb on the screen, started again if it stops
+::respawn:/usr/bin/xenonweb-session
+# a shell on the serial port, for developers with a cable
+ttyS0::respawn:/sbin/getty -L ttyS0 115200 vt100
+::ctrlaltdel:/sbin/reboot
+::shutdown:/etc/init.d/rcK
+::shutdown:/bin/sync
+::shutdown:/bin/umount -a -r

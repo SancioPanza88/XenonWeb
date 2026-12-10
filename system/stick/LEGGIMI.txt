@@ -1,0 +1,23 @@
+XenonWeb - il browser moderno per Xbox 360 (porting di OrbisWeb)
+https://github.com/SancioPanza88/XenonWeb
+
+INSTALLAZIONE
+1. Formatta una chiavetta USB in FAT32 (va bene quella che usi per BadUpdate).
+2. Copia nella radice della chiavetta tutto il contenuto di questo zip:
+   kboot.conf, la cartella xenonweb e questo file.
+3. Collega il cavo di rete alla console e un pad 360 con il filo.
+
+AVVIO
+- RGH / JTAG: avvia XeLL (per esempio accendendo con il tasto di espulsione).
+- BadUpdate: esegui BadUpdate con FreeMyXe e scegli "Launch XeLL"
+  (FreeMyXe vuole il file xell-gggggg.bin nella cartella BadUpdatePayload: vedi la sua guida).
+XeLL legge kboot.conf e avvia XenonWeb dopo 3 secondi.
+
+Le impostazioni, i download e i log finiscono nella cartella Wisp della chiavetta.
+Le opzioni della console (lingua, tastiera, fuso orario, margini) sono in xenonweb/xenonweb.conf.
+
+USCIRE
+Menu (START) > Leave OrbisWeb spegne la console.
+
+PROBLEMI
+Allega a una segnalazione su GitHub i file della cartella Wisp/logs della chiavetta.

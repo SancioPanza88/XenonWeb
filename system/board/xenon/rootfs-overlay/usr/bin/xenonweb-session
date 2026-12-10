@@ -1,0 +1,18 @@
+#!/bin/sh
+# XenonWeb on the screen. "Leave OrbisWeb" in the menu (exit code 0) turns the console off; a crash
+# starts it again (init respawns this script).
+LOG=/data/Wisp/logs/session.log
+mkdir -p /data/Wisp/logs
+# the display and the input devices first
+for i in $(seq 1 50); do [ -e /dev/dri/card0 ] || [ -e /dev/fb0 ] && break; sleep 0.2; done
+echo "--- $(date) XenonWeb starting" >> "$LOG"
+cd /app0
+/app0/eboot.bin >> "$LOG" 2>&1
+code=$?
+echo "--- $(date) XenonWeb ended ($code)" >> "$LOG"
+if [ "$code" -eq 0 ]; then
+    sync
+    poweroff
+    sleep 30
+fi
+sleep 2

@@ -1,0 +1,35 @@
+#!/bin/sh
+# XenonWeb: the console's memory, clock and sound before XenonWeb starts.
+case "$1" in
+start)
+    # compressed swap in RAM (zram): the Xbox 360 has 512 MiB and no disk to swap to
+    if [ -e /sys/block/zram0 ]; then
+        echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lz4 > /sys/block/zram0/comp_algorithm
+        size="$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^xenonweb\.zram=//p' | head -1)"
+        [ -n "$size" ] || size=384M
+        echo "$size" > /sys/block/zram0/disksize
+        mkswap /dev/zram0 >/dev/null 2>&1 && swapon -p 100 /dev/zram0
+    fi
+    sysctl -q -w vm.swappiness=150 vm.page-cluster=0 vm.min_free_kbytes=8192 2>/dev/null
+    # an optional swap file on the stick (xenonweb.conf: swap=<MiB>); slower, and it wears the stick
+    swap="$(sed -n 's/^[[:space:]]*swap[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' /data/xenonweb/xenonweb.conf 2>/dev/null | head -1)"
+    if [ -n "$swap" ] && [ "$swap" -gt 0 ]; then
+        f=/data/xenonweb/swap.img
+        if [ ! -f "$f" ] || [ "$(($(stat -c %s "$f") / 1048576))" -ne "$swap" ]; then
+            rm -f "$f"
+            dd if=/dev/zero of="$f" bs=1M count="$swap" 2>/dev/null && mkswap "$f" >/dev/null
+        fi
+        swapon -p 10 "$f" 2>/dev/null
+    fi
+    # the console's clock (its battery keeps it), then the network's when it comes
+    hwclock -s 2>/dev/null
+    (sleep 8; ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 && hwclock -w 2>/dev/null) &
+    # sound on
+    amixer -q sset Master 100% unmute 2>/dev/null
+    amixer -q sset PCM 100% unmute 2>/dev/null
+    ;;
+stop)
+    swapoff -a 2>/dev/null
+    ;;
+esac
+exit 0

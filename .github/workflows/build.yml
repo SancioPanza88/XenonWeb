@@ -1,0 +1,138 @@
+# XenonWeb: the whole build on GitHub's servers. Nothing to install on a PC.
+#
+#   compat   port/compat with OrbisWeb's shell on emulated PowerPC (minutes)
+#   system   Buildroot (compiler, libraries, root file system, SDK) and the Free60 kernel (1-2 hours)
+#   webkit-1, webkit-2, webkit-3
+#            WPE WebKit 2.54.2 for the Xbox 360; a job lasts 6 hours at most, so each one continues the
+#            previous one's build folder (cache) until it is finished
+#   image    XenonWeb's programs and the zip for the USB stick (an artifact; on a v* tag, a release)
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  XW_BUILD: ${{ github.workspace }}/build
+  XW_OUT: ${{ github.workspace }}/out
+  XW_DL: ${{ github.workspace }}/dl
+
+jobs:
+  compat:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: PowerPC cross compiler and emulator
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq g++-powerpc64-linux-gnu qemu-user-static
+      - name: Test the compat library with OrbisWeb's shell
+        run: tests/compat/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-screens
+          path: /tmp/xenonweb-test/*.ppm
+          if-no-files-found: ignore
+
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Room on the disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - name: Buildroot's host tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libncurses-dev bc cpio rsync unzip file wget python3 \
+            perl gperf ruby unifdef ninja-build cmake zip squashfs-tools flex bison libssl-dev libelf-dev
+      - uses: actions/cache@v4
+        with:
+          path: dl
+          key: dl-system-${{ hashFiles('system/configs/xenonweb_defconfig', 'system/package/**', 'scripts/env.sh') }}
+          restore-keys: dl-system-
+      - name: The system (Buildroot)
+        run: scripts/build-system.sh
+      - name: The kernel (Linux + Free60)
+        run: scripts/build-kernel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: system
+          path: |
+            out/sdk.tar.gz
+            out/rootfs.tar.gz
+            out/kernel.elf
+          retention-days: 7
+
+  webkit-1:
+    needs: system
+    uses: ./.github/workflows/webkit-stage.yml
+    with:
+      stage: 1
+
+  webkit-2:
+    needs: webkit-1
+    if: needs.webkit-1.outputs.done != 'true'
+    uses: ./.github/workflows/webkit-stage.yml
+    with:
+      stage: 2
+
+  webkit-3:
+    needs: webkit-2
+    if: needs.webkit-2.outputs.done != 'true'
+    uses: ./.github/workflows/webkit-stage.yml
+    with:
+      stage: 3
+
+  image:
+    needs: [system, webkit-1, webkit-2, webkit-3]
+    # (a WebKit stage after the one that finished is skipped: always(), and the system's success)
+    if: always() && needs.system.result == 'success' && (needs.webkit-1.outputs.done == 'true' || needs.webkit-2.outputs.done == 'true' || needs.webkit-3.outputs.done == 'true')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Host tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build cmake zip squashfs-tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: system
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: webkit-stage-*
+          path: out/webkit
+          merge-multiple: true
+      - name: The SDK, with WebKit in it
+        run: |
+          mv out/webkit/webkit-stage.tar.gz out/webkit-stage.tar.gz
+          scripts/unpack-sdk.sh
+          source scripts/env.sh
+          tar -xzf out/webkit-stage.tar.gz -C "$XW_SDK/$XW_TARGET/sysroot"
+      - name: XenonWeb's programs
+        run: XENONWEB_VERSION="${GITHUB_REF_NAME#v}" scripts/build-app.sh
+        env:
+          GITHUB_REF_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
+      - name: The zip for the USB stick
+        run: XENONWEB_VERSION="${GITHUB_REF_NAME#v}" scripts/make-image.sh
+        env:
+          GITHUB_REF_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0-dev' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XenonWeb
+          path: out/XenonWeb-*.zip
+      - name: Release (v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" out/XenonWeb-*.zip --title "XenonWeb ${{ github.ref_name }}" --notes-file system/stick/LEGGIMI.txt

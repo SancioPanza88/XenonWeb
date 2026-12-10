@@ -1,0 +1,20 @@
+diff --git a/app/src/common/wisp_icu.cpp b/app/src/common/wisp_icu.cpp
+index d36dbdf..4d8fe0e 100644
+--- a/app/src/common/wisp_icu.cpp
++++ b/app/src/common/wisp_icu.cpp
+@@ -90,6 +90,15 @@ void wisp_icu_setup(void)
+     const int stat_errno = stat(ICU_PATH, &st) ? errno : 0;
+ 
+     const int fd = open(ICU_PATH, O_RDONLY);
++#if defined(XENONWEB)
++    // XenonWeb: no archive in the package. The system's ICU has its data built into libicudata, which
++    // Linux maps once for the three processes (a 30 MiB copy in each would be a fifth of the Xbox 360's RAM)
++    if (fd < 0) {
++        wisp_log("ICU data: the system ICU's own (libicudata, shared by the processes)");
++        wisp_platform_setup();
++        return;
++    }
++#endif
+     if (fd < 0) {
+         wisp_log("ICU data: cannot open %s (%s); stat: %s", ICU_PATH, strerror(errno), stat_errno ? strerror(stat_errno) : "ok");
+         return;
