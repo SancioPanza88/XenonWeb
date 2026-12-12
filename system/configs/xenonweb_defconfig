@@ -8,6 +8,9 @@ BR2_KERNEL_HEADERS_6_18=y
 BR2_TOOLCHAIN_BUILDROOT_CXX=y
 BR2_GCC_VERSION_14_X=y
 BR2_OPTIMIZE_2=y
+# (compiled objects kept between builds: GitHub Actions caches this folder)
+BR2_CCACHE=y
+BR2_CCACHE_DIR="$(HOME)/.buildroot-ccache"
 BR2_ENABLE_LOCALE_PURGE=y
 BR2_ENABLE_LOCALE_WHITELIST="C en_US it_IT"
 BR2_GENERATE_LOCALE="en_US.UTF-8 it_IT.UTF-8"

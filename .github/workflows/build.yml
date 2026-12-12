@@ -60,17 +60,26 @@ jobs:
           path: dl
           key: dl-system-${{ hashFiles('system/configs/xenonweb_defconfig', 'system/package/**', 'scripts/env.sh') }}
           restore-keys: dl-system-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: ccache-buildroot-${{ hashFiles('system/configs/xenonweb_defconfig', 'system/package/**') }}-${{ github.sha }}
+          restore-keys: ccache-buildroot-
       - name: The system (Buildroot)
         run: scripts/build-system.sh
-      - name: The kernel (Linux + Free60)
-        run: scripts/build-kernel.sh
       - uses: actions/upload-artifact@v4
         with:
           name: system
           path: |
             out/sdk.tar.gz
             out/rootfs.tar.gz
-            out/kernel.elf
+          retention-days: 7
+      - name: The kernel (Linux + Free60)
+        run: scripts/build-kernel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/kernel.elf
           retention-days: 7
 
   webkit-1:
@@ -107,6 +116,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: system
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel
           path: out
       - uses: actions/download-artifact@v4
         with:
